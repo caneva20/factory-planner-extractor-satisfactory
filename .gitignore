@@ -1,0 +1,7 @@
+bin/
+obj/
+.idea/
+*.user
+out/
+liboodle-data-shared.so
+oo2core_*.dll

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SatisfactoryExtractor/SatisfactoryExtractor.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SatisfactoryExtractor.Tests/SatisfactoryExtractor.Tests.csproj" />
+  </Folder>
+</Solution>
