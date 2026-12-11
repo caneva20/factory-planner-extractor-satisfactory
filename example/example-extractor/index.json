@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "example-extractor",
+  "name": "Example extractor",
+  "games": [
+    {
+      "id": "sample",
+      "name": "Sample",
+      "versions": [
+        {
+          "id": "1-0",
+          "name": "1.0",
+          "variants": [
+            {
+              "id": "vanilla",
+              "name": "Vanilla",
+              "definition": {
+                "url": "sample/1-0/vanilla.json",
+                "revision": 1,
+                "sha256": "ed05374232a40bd9f34ee9c3c44731c96b98d1736e5cac7a650c99ff3757d53a"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "game": { "id": "sample", "version": "1-0", "variant": "vanilla" },
+  "rateUnit": "minute",
+  "items": [
+    { "id": "iron-ore", "name": "Iron Ore", "icon": "icons/item/iron-ore.svg" },
+    { "id": "iron-ingot", "name": "Iron Ingot" }
+  ],
+  "machines": [{ "id": "smelter", "name": "Smelter", "speed": 1 }],
+  "recipes": [
+    {
+      "id": "iron-ingot",
+      "name": "Iron Ingot",
+      "machineIds": ["smelter"],
+      "duration": 2,
+      "inputs": [{ "itemId": "iron-ore", "amount": 1 }],
+      "outputs": [{ "itemId": "iron-ingot", "amount": 1 }]
+    }
+  ]
+}
