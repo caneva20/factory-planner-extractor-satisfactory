@@ -10,6 +10,7 @@ internal sealed record DefinitionDocument(
     GameReference Game,
     string RateUnit,
     IReadOnlyList<ItemDefinition> Items,
+    IReadOnlyList<ModuleDefinition> Modules,
     IReadOnlyList<MachineDefinition> Machines,
     IReadOnlyList<RecipeDefinition> Recipes
 );
@@ -25,10 +26,20 @@ internal sealed record MachineDefinition(
     string? Icon,
     double Speed,
     IReadOnlyDictionary<string, double> FamilySpeeds,
-    MachinePower? Power = null
+    MachinePower? Power = null,
+    MachineClock? Clock = null,
+    MachineModuleSlots? ModuleSlots = null
 );
 
-internal sealed record MachinePower(string ItemId, double Rate);
+/// <summary><c>ClockExponent</c> and <c>ProductivityExponent</c> shape how power scales with clock and productivity.</summary>
+internal sealed record MachinePower(string ItemId, double Rate, double ClockExponent = 1, double ProductivityExponent = 0);
+
+internal sealed record MachineClock(double Min, double Max, string? UnlockItemId = null, double UnlockStep = 0);
+
+internal sealed record MachineModuleSlots(int Count, double EffectScale = 1);
+
+/// <summary>A module a machine slot takes. <c>Productivity</c> is a fraction added to the base, so 1 is +100%.</summary>
+internal sealed record ModuleDefinition(string Id, string Name, string? Icon, double Productivity);
 
 internal sealed record RecipeDefinition(
     string Id,
@@ -38,7 +49,8 @@ internal sealed record RecipeDefinition(
     IReadOnlyList<string> MachineIds,
     double Duration,
     IReadOnlyList<StackDefinition> Inputs,
-    IReadOnlyList<StackDefinition> Outputs
+    IReadOnlyList<StackDefinition> Outputs,
+    double? PowerRate = null
 );
 
 internal sealed record StackDefinition(string ItemId, double Amount, double Chance = 1);
@@ -47,6 +59,8 @@ internal static class DefinitionJson {
     public const string OutputChanceFeature = "outputChance";
     public const string FamilySpeedsFeature = "machineFamilySpeeds";
     public const string PowerFeature = "power";
+    public const string ClockFeature = "machineClock";
+    public const string ModulesFeature = "machineModules";
 
     public static byte[] Serialize(DefinitionDocument definition) => Json.ToBytes(WithFeatures(definition, new JsonObject {
         ["schemaVersion"] = definition.SchemaVersion,
@@ -58,7 +72,17 @@ internal static class DefinitionJson {
         },
         ["rateUnit"] = definition.RateUnit,
         ["items"] = definition.Items.Select(item => (object?) Named(item.Id, item.Name, item.Icon, ("kind", item.Unit is null ? null : "power"), ("unit", item.Unit))).ToList(),
-        ["machines"] = definition.Machines.Select(machine => (object?) Named(machine.Id, machine.Name, machine.Icon, ("speed", machine.Speed), ("familySpeeds", FamilySpeeds(machine)), ("power", Power(machine)))).ToList(),
+        ["modules"] = definition.Modules.Count == 0 ? null : definition.Modules.Select(module => (object?) Named(module.Id, module.Name, module.Icon, ("effects", new JsonObject { ["productivity"] = module.Productivity }))).ToList(),
+        ["machines"] = definition.Machines.Select(machine => (object?) Named(
+            machine.Id,
+            machine.Name,
+            machine.Icon,
+            ("speed", machine.Speed),
+            ("familySpeeds", FamilySpeeds(machine)),
+            ("power", Power(machine)),
+            ("clock", Clock(machine)),
+            ("moduleSlots", ModuleSlots(machine))
+        )).ToList(),
         ["recipes"] = definition.Recipes.Select(recipe => (object?) Named(
             recipe.Id,
             recipe.Name,
@@ -67,7 +91,8 @@ internal static class DefinitionJson {
             ("machineIds", recipe.MachineIds.Cast<object?>().ToList()),
             ("duration", recipe.Duration),
             ("inputs", Stacks(recipe.Inputs)),
-            ("outputs", Stacks(recipe.Outputs))
+            ("outputs", Stacks(recipe.Outputs)),
+            ("power", recipe.PowerRate is { } rate ? new JsonObject { ["rate"] = rate } : null)
         )).ToList()
     }));
 
@@ -82,8 +107,16 @@ internal static class DefinitionJson {
             features.Add(FamilySpeedsFeature);
         }
 
-        if (definition.Machines.Any(machine => machine.Power is not null) || definition.Items.Any(item => item.Unit is not null)) {
+        if (definition.Machines.Any(machine => machine.Power is not null) || definition.Recipes.Any(recipe => recipe.PowerRate is not null) || definition.Items.Any(item => item.Unit is not null)) {
             features.Add(PowerFeature);
+        }
+
+        if (definition.Machines.Any(machine => machine.Clock is not null)) {
+            features.Add(ClockFeature);
+        }
+
+        if (definition.Modules.Count > 0 || definition.Machines.Any(machine => machine.ModuleSlots is not null)) {
+            features.Add(ModulesFeature);
         }
 
         if (features.Count > 0) {
@@ -123,8 +156,51 @@ internal static class DefinitionJson {
         return node;
     }
 
-    private static JsonObject? Power(MachineDefinition machine) =>
-        machine.Power is { } power ? new JsonObject { ["itemId"] = power.ItemId, ["rate"] = power.Rate } : null;
+    private static JsonObject? Power(MachineDefinition machine) {
+        if (machine.Power is not { } power) {
+            return null;
+        }
+
+        var node = new JsonObject { ["itemId"] = power.ItemId, ["rate"] = power.Rate };
+
+        if (power.ClockExponent != 1) {
+            node["clockExponent"] = power.ClockExponent;
+        }
+
+        if (power.ProductivityExponent != 0) {
+            node["productivityExponent"] = power.ProductivityExponent;
+        }
+
+        return node;
+    }
+
+    private static JsonObject? Clock(MachineDefinition machine) {
+        if (machine.Clock is not { } clock) {
+            return null;
+        }
+
+        var node = new JsonObject { ["min"] = clock.Min, ["max"] = clock.Max };
+
+        if (clock.UnlockItemId is not null) {
+            node["unlockItem"] = new JsonObject { ["itemId"] = clock.UnlockItemId, ["step"] = clock.UnlockStep };
+        }
+
+        return node;
+    }
+
+    private static JsonObject? ModuleSlots(MachineDefinition machine) {
+        if (machine.ModuleSlots is not { } slots) {
+            return null;
+        }
+
+        var node = new JsonObject { ["count"] = slots.Count };
+
+        if (slots.EffectScale != 1) {
+            node["effectScale"] = slots.EffectScale;
+        }
+
+        return node;
+    }
 
     private static List<object?> Stacks(IReadOnlyList<StackDefinition> stacks) =>
         stacks.Select(stack => (object?) Stack(stack)).ToList();

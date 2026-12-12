@@ -1,43 +1,46 @@
-# Factory Planner extractor template
+# Factory Planner Extractor for Satisfactory
 
-Template for a [Factory Planner](https://github.com/caneva20/factory-planner) extractor: a game mod or tool that exports a game's items, machines, recipes, and icons.
+Exports Satisfactory's items, recipes, machines, power and icons as a [Factory Planner](https://github.com/caneva20/FactoryPlanner) game definition. It reads your own installed game, so no game data is redistributed.
 
-## Start
+## Run
 
-1. Select **Use this template** and name the repository `factory-planner-extractor-<game>`.
-2. Pick a source ID unlikely to clash with others, such as the repository name.
-3. Write your output in the layout of [`example/example-extractor/`](example/example-extractor).
-4. Run the export, then press **Reload** on the Sources page in Factory Planner.
+Requires the .NET 10 SDK and a Steam install of Satisfactory on Windows or Linux.
 
-Prefer a game mod over a standalone tool where the game supports mods.
+```
+dotnet run --project src/SatisfactoryExtractor
+```
 
-## Output
+The tool finds the install through Steam. Options:
 
-Write to `<drop folder>/<source-id>/`:
-
-| OS | Drop folder |
+| Option | Meaning |
 |---|---|
-| Linux | `~/.config/FactoryPlanner/local-sources/` |
-| Windows | `%APPDATA%\FactoryPlanner\local-sources\` |
+| `--game <path>` | Satisfactory install folder |
+| `--out <path>` | Output folder. Default: `%APPDATA%\FactoryPlanner\local-sources` on Windows, `$XDG_CONFIG_HOME/FactoryPlanner/local-sources` on Linux |
+| `--variant <name>` | Variant name. Default: `Vanilla` |
+| `--force` | Export again even if the game and tool are unchanged |
 
-- Keep one folder and one `index.json` per extractor, at a stable path.
-- Include icons whenever you can read them.
-- On each export, replace only the exported version and variant in `index.json`.
-- Raise `revision` only when the definition's SHA-256 changes.
-- Write each file to a temporary name, then rename it. Write `index.json` last.
+Factory Planner loads the result from its local sources folder. The first run downloads Oodle, which the game's paks need, into `~/.local/share/factory-planner-extractor-satisfactory` (`%LOCALAPPDATA%` on Windows).
 
-## Contract
+## What it exports
 
-- [Extractors](https://github.com/caneva20/factory-planner/blob/master/docs/extractors.md): folders, layout, exports
-- [Source index](https://github.com/caneva20/factory-planner/blob/master/docs/sources.md): `index.json`
-- [Game definition](https://github.com/caneva20/factory-planner/blob/master/docs/game-definitions.md): items, machines, recipes, icons
-- [JSON Schemas](https://github.com/caneva20/factory-planner/tree/master/docs/schemas)
+- Items, including fluids in cubic metres, and recipes for every factory machine.
+- Miners, oil and water extractors and resource well extractors, with one recipe per node purity.
+- Generators as recipes: fuel burning with supplemental water and byproducts, and geothermal per purity.
+- Machine power with the clock exponent, Power Shard clocking up to 250%, and Somersloop slots.
+- Icons from the game's paks.
 
-## Releases
+## Known gaps
 
-Keep [CHANGELOG.md](CHANGELOG.md) current under `Unreleased`. To release, move its entries under the new version, then run `gh release create <tag> <files> --notes "$(scripts/release-notes.sh <tag>)"`.
+- Machines with variable power draw (Particle Accelerator, Converter, Quantum Encoder) export at their maximum.
+- The Resource Well Pressurizer's 150 MW is not modeled.
+- Geothermal exports its average output per purity.
+- Belt and pipe throughput, sink points and mod content are not exported.
+
+## Layout
+
+- `src/SatisfactoryExtractor/Game`: install lookup, `Docs/en-US.json` reader, icon reader and the `FactoryGame.usmap` reader.
+- `src/SatisfactoryExtractor/Core`: definition builder, validator and drop folder writer.
 
 ## AI skills
-
 - [`create-extractor`](skills/create-extractor/SKILL.md): build a new extractor.
-- [`map-game-data`](skills/map-game-data/SKILL.md): map a game's data to a definition.
+- [`map-game-data`](skills/map-game-data/SKILL.md): map game data onto the definition.

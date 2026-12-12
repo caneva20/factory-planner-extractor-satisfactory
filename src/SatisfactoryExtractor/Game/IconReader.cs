@@ -19,7 +19,9 @@ internal sealed class IconReader : IDisposable {
     }
 
     public static async Task<IconReader> OpenAsync(GameInstall install) {
-        await OodleHelper.InitializeAsync();
+        var oodle = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "factory-planner-extractor-satisfactory", OodleHelper.OodleFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(oodle)!);
+        await OodleHelper.InitializeAsync(oodle);
         var provider = new DefaultFileProvider(install.PaksPath, SearchOption.TopDirectoryOnly, new VersionContainer(EGame.GAME_UE5_6), StringComparer.OrdinalIgnoreCase) {
             MappingsContainer = new FactoryGameUsmap(install.UsmapPath)
         };

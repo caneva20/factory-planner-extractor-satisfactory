@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace SatisfactoryExtractor.Game;
@@ -18,12 +19,17 @@ internal sealed partial class GameInstall {
 
     public string PaksPath => Path.Combine(Root, "FactoryGame", "Content", "Paks");
 
+    public string VersionPath => Path.Combine(Root, "Engine", "Binaries", "Win64", "FactoryGameSteam-Win64-Shipping.version");
+
+    /// <summary>The game version, such as 1.2.5.2, from the build's version file.</summary>
+    public string Version => ReadVersion(VersionPath);
+
     /// <summary>The Steam build id, which changes with every game update. Null when the install has no Steam manifest.</summary>
     public string? BuildId { get; init; }
 
     public static GameInstall Open(string root) {
         var install = new GameInstall(root) { BuildId = ReadBuildId(root) };
-        foreach (var path in new[] { install.DocsPath, install.UsmapPath, install.PaksPath }) {
+        foreach (var path in new[] { install.DocsPath, install.UsmapPath, install.PaksPath, install.VersionPath }) {
             if (!File.Exists(path) && !Directory.Exists(path)) {
                 throw new FileNotFoundException($"Not a Satisfactory install, missing {path}");
             }
@@ -71,6 +77,11 @@ internal sealed partial class GameInstall {
                 }
             }
         }
+    }
+
+    private static string ReadVersion(string path) {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.GetProperty("GameVersion").GetString()!;
     }
 
     private static string? ReadBuildId(string root) {

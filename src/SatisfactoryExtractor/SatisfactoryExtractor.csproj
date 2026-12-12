@@ -10,10 +10,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Compile Remove="Core/Exporter.cs" />
-    </ItemGroup>
-
-    <ItemGroup>
         <InternalsVisibleTo Include="SatisfactoryExtractor.Tests" />
     </ItemGroup>
 
